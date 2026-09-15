@@ -510,9 +510,13 @@ async def dy(bot: Bot, event: Event) -> None:
     # 实况图集临时解决方案，eg.  https://v.douyin.com/iDsVgJKL/
     if "share/slides" in dou_url_2:
         try:
-            cover, author, title, images = await dou_transfer_other(dou_url)
-            # 如果第一个不为None 大概率是成功
-            if author is not None:
+            result = await dou_transfer_other(dou_url)
+            cover = result.get("cover", "")
+            author = result.get("author", "")
+            title = result.get("title", "") or result.get("desc", "")
+            images = result.get("images", [])
+            # 如果有图片则发送
+            if images:
                 await douyin.send(MessageSegment.image(cover) + Message(f"{GLOBAL_NICKNAME}识别：【抖音】\n作者：{author}\n标题：{title}"))
                 await send_forward_both(bot, event, make_node_segment(bot.self_id, [MessageSegment.image(url) for url in images]))
             # 截断后续操作
@@ -543,8 +547,22 @@ async def dy(bot: Bot, event: Event) -> None:
             if response.status != 200:
                 error_text = await response.text()
                 logger.error(f"抖音API返回非200: {response.status}, 内容: {error_text[:200]}")
-                await douyin.send(Message(f"{GLOBAL_NICKNAME}识别：抖音请求失败（{response.status}）"))
-                return
+                # 官方 API 失败时，降级到第三方备用 API
+                try:
+                    fallback = await dou_transfer_other(dou_url)
+                    fallback_type = fallback.get("type", "")
+                    fallback_desc = fallback.get("desc", "") or fallback.get("title", "")
+                    await douyin.send(Message(f"{GLOBAL_NICKNAME}识别：抖音（备用解析）\n{fallback_desc}"))
+                    if fallback_type == "video" and fallback.get("url"):
+                        await auto_video_send(event, fallback["url"])
+                    elif fallback_type in ("image", "live") and fallback.get("images"):
+                        images = [MessageSegment.image(url) for url in fallback["images"]]
+                        await send_forward_both(bot, event, make_node_segment(bot.self_id, images))
+                    return
+                except Exception as fallback_err:
+                    logger.error(f"备用 API 也失败: {fallback_err}")
+                    await douyin.send(Message(f"{GLOBAL_NICKNAME}识别：抖音解析失败（{response.status}）"))
+                    return
 
             content_type = response.headers.get('Content-Type', '')
             if 'application/json' not in content_type:

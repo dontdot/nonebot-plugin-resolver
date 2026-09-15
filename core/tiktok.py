@@ -42,25 +42,33 @@ def generate_random_str(self, randomlength=16):
 
 async def dou_transfer_other(dou_url):
     """
-        图集临时解决方案
+        抖音解析备用方案（支持视频、图集、实况）
     :param dou_url:
-    :return:
+    :return: dict with keys: type, title, desc, author, cover, url/images
     """
     douyin_temp_data = httpx.get("https://api.bugpk.com/api/douyin/", params={"url": dou_url}).json()
-    data = douyin_temp_data.get("data", { })
+    data = douyin_temp_data.get("data", {})
     item_type = data.get("type")
 
     if not item_type:
-        raise ValueError("备用 API 未返回 item_id 或 type")
+        raise ValueError("备用 API 未返回 type")
 
-    # 备用API成功解析图集，直接处理
-    if item_type == "live":
-        cover = data.get("cover", "")
-        images = data.get("images", [])
-        # 只有在有图片的情况下才发送
-        if images:
-            author = data.get("author", { }).get("name", "")
-            title = data.get("title", "")
-            return cover, author, title, images
+    result = {
+        "type": item_type,
+        "title": data.get("title", ""),
+        "desc": data.get("desc", ""),
+        "author": data.get("author", {}).get("name", ""),
+        "cover": data.get("cover", ""),
+    }
 
-    return None, None, None, None
+    if item_type == "video":
+        result["url"] = data.get("url")
+        result["video_backup"] = data.get("video_backup", [])
+    elif item_type == "image":
+        result["images"] = data.get("images", [])
+    elif item_type == "live":
+        result["images"] = data.get("images", [])
+    else:
+        raise ValueError(f"备用 API 返回了未知类型: {item_type}")
+
+    return result
