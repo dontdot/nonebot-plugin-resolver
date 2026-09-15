@@ -439,46 +439,46 @@ async def bilibili(bot: Bot, event: Event) -> None:
     # await bili23.send(Message(MessageSegment.video(f"{path}-res.mp4")))
     await auto_video_send(event, f"{path}-res.mp4")
     # ======= 【核心增加：获取并渲染 B站 视频评论区】 =======
-    send_id = get_id_both(event)
-    if send_id not in comment_shutdown_list_in_memory:
-        async def handle_bili_video_comments():
-            try:
-                # 自动防崩溃：如果在长视频下载期间关闭了解析或评论，自动销毁进程 [1]
-                if send_id in resolve_shutdown_list_in_memory or send_id in comment_shutdown_list_in_memory:
-                    return
+    # send_id = get_id_both(event)
+    # if send_id not in comment_shutdown_list_in_memory:
+    #     async def handle_bili_video_comments():
+    #         try:
+    #             # 自动防崩溃：如果在长视频下载期间关闭了解析或评论，自动销毁进程 [1]
+    #             if send_id in resolve_shutdown_list_in_memory or send_id in comment_shutdown_list_in_memory:
+    #                 return
 
-                from .core.comment import get_bilibili_comments, render_bili_comments_image, \
-                    format_bili_comments_to_nodes
+    #             from .core.comment import get_bilibili_comments, render_bili_comments_image, \
+    #                 format_bili_comments_to_nodes
 
-                # 安全提取作者信息
-                up_mid = video_info.get("owner", {}).get("mid")
-                aid = video_info.get("aid")
-                bvid = video_info.get("bvid")
+    #             # 安全提取作者信息
+    #             up_mid = video_info.get("owner", {}).get("mid")
+    #             aid = video_info.get("aid")
+    #             bvid = video_info.get("bvid")
 
-                async with aiohttp.ClientSession() as session:
-                    comments = await get_bilibili_comments(session, aid, BILI_SESSDATA, bvid, up_mid)
+    #             async with aiohttp.ClientSession() as session:
+    #                 comments = await get_bilibili_comments(session, aid, BILI_SESSDATA, bvid, up_mid)
 
-                if comments:
-                    # 发送前最末一次安全校验
-                    if send_id in resolve_shutdown_list_in_memory or send_id in comment_shutdown_list_in_memory:
-                        return
+    #             if comments:
+    #                 # 发送前最末一次安全校验
+    #                 if send_id in resolve_shutdown_list_in_memory or send_id in comment_shutdown_list_in_memory:
+    #                     return
 
-                    mode = comment_mode_map_in_memory.get(str(send_id), 'image')
-                    if mode == 'image':
-                        try:
-                            pic_bytes = await render_bili_comments_image(comments, video_title)
-                            await send_both(bot, event, MessageSegment.image(pic_bytes))
-                        except Exception as img_err:
-                            logger.error(f"[Comment] B站图片渲染失败，自动降级为文字模式: {img_err}")
-                            mode = 'text'
+    #                 mode = comment_mode_map_in_memory.get(str(send_id), 'image')
+    #                 if mode == 'image':
+    #                     try:
+    #                         pic_bytes = await render_bili_comments_image(comments, video_title)
+    #                         await send_both(bot, event, MessageSegment.image(pic_bytes))
+    #                     except Exception as img_err:
+    #                         logger.error(f"[Comment] B站图片渲染失败，自动降级为文字模式: {img_err}")
+    #                         mode = 'text'
 
-                    if mode == 'text':
-                        nodes = format_bili_comments_to_nodes(bot.self_id, comments, video_title, GLOBAL_NICKNAME)
-                        await send_forward_both(bot, event, nodes)
-            except Exception as c_err:
-                logger.error(f"[Comment] 获取发送 B站 评论区失败: {c_err}")
+    #                 if mode == 'text':
+    #                     nodes = format_bili_comments_to_nodes(bot.self_id, comments, video_title, GLOBAL_NICKNAME)
+    #                     await send_forward_both(bot, event, nodes)
+    #         except Exception as c_err:
+    #             logger.error(f"[Comment] 获取发送 B站 评论区失败: {c_err}")
 
-        asyncio.create_task(handle_bili_video_comments())
+    #     asyncio.create_task(handle_bili_video_comments())
     # =======================================================
     # 这里是总结内容，如果写了cookie就可以
     if BILI_SESSDATA != '':
@@ -509,13 +509,16 @@ async def dy(bot: Bot, event: Event) -> None:
 
     # 实况图集临时解决方案，eg.  https://v.douyin.com/iDsVgJKL/
     if "share/slides" in dou_url_2:
-        cover, author, title, images = await dou_transfer_other(dou_url)
-        # 如果第一个不为None 大概率是成功
-        if author is not None:
-            await douyin.send(MessageSegment.image(cover) + Message(f"{GLOBAL_NICKNAME}识别：【抖音】\n作者：{author}\n标题：{title}"))
-            await send_forward_both(bot, event, make_node_segment(bot.self_id, [MessageSegment.image(url) for url in images]))
-        # 截断后续操作
-        return
+        try:
+            cover, author, title, images = await dou_transfer_other(dou_url)
+            # 如果第一个不为None 大概率是成功
+            if author is not None:
+                await douyin.send(MessageSegment.image(cover) + Message(f"{GLOBAL_NICKNAME}识别：【抖音】\n作者：{author}\n标题：{title}"))
+                await send_forward_both(bot, event, make_node_segment(bot.self_id, [MessageSegment.image(url) for url in images]))
+            # 截断后续操作
+            return
+        except ValueError as e:
+            await douyin.send(Message(f"{GLOBAL_NICKNAME}识别：实况图获取失败--{e}"))
     # logger.error(dou_url_2)
     reg2 = r".*(video|note)\/(\d+)\/(.*?)"
     # 获取到ID
@@ -537,7 +540,21 @@ async def dy(bot: Bot, event: Event) -> None:
     api_url = generate_x_bogus_url(api_url, headers)  # 如果请求失败直接返回
     async with aiohttp.ClientSession() as session:
         async with session.get(api_url, headers=headers, timeout=10) as response:
+            if response.status != 200:
+                error_text = await response.text()
+                logger.error(f"抖音API返回非200: {response.status}, 内容: {error_text[:200]}")
+                await douyin.send(Message(f"{GLOBAL_NICKNAME}识别：抖音请求失败（{response.status}）"))
+                return
+
+            content_type = response.headers.get('Content-Type', '')
+            if 'application/json' not in content_type:
+                text = await response.text()
+                logger.error(f"非JSON响应: {text[:200]}")
+                await douyin.send(Message(f"{GLOBAL_NICKNAME}识别：抖音返回数据格式异常"))
+                return
+
             detail = await response.json()
+            logger.debug(f"'----------------------' \n {response} \n '----------------------'")
             if detail is None:
                 await douyin.send(Message(f"{GLOBAL_NICKNAME}识别：抖音，解析失败！"))
                 return
@@ -559,49 +576,49 @@ async def dy(bot: Bot, event: Event) -> None:
                 await auto_video_send(event, player_real_addr)
                 # ======= 【双保险集成：视频评论区获取与渲染】 =======
                 send_id = get_id_both(event)
-                if send_id not in comment_shutdown_list_in_memory:
-                    async def handle_dy_video_comments():
-                        try:
-                            # 双重安全拦截：如果下载期间关闭了解析或评论，自动销毁进程
-                            if send_id in resolve_shutdown_list_in_memory or send_id in comment_shutdown_list_in_memory:
-                                return
+                # if send_id not in comment_shutdown_list_in_memory:
+                #     async def handle_dy_video_comments():
+                #         try:
+                #             # 双重安全拦截：如果下载期间关闭了解析或评论，自动销毁进程
+                #             if send_id in resolve_shutdown_list_in_memory or send_id in comment_shutdown_list_in_memory:
+                #                 return
 
-                            from .core.comment import get_douyin_comments, render_comments_image, \
-                                format_comments_to_nodes
-                            c_headers = {
-                                            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
-                                            "referer": f"https://www.douyin.com/video/{dou_id}",
-                                            "cookie": douyin_ck,
-                                        } | COMMON_HEADER
+                #             from .core.comment import get_douyin_comments, render_comments_image, \
+                #                 format_comments_to_nodes
+                #             c_headers = {
+                #                             "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
+                #                             "referer": f"https://www.douyin.com/video/{dou_id}",
+                #                             "cookie": douyin_ck,
+                #                         } | COMMON_HEADER
 
-                            # 提取详情页里绝不会为空的视频作者 sec_uid
-                            author_sec_uid = detail.get("author", {}).get("sec_uid")
+                #             # 提取详情页里绝不会为空的视频作者 sec_uid
+                #             author_sec_uid = detail.get("author", {}).get("sec_uid")
 
-                            async with aiohttp.ClientSession() as session:
-                                # 传入 author_sec_uid [1]
-                                comments = await get_douyin_comments(session, dou_id, c_headers, author_sec_uid)
-                            if comments:
-                                # 发送前最后一次安全校验
-                                if send_id in resolve_shutdown_list_in_memory or send_id in comment_shutdown_list_in_memory:
-                                    return
+                #             async with aiohttp.ClientSession() as session:
+                #                 # 传入 author_sec_uid [1]
+                #                 comments = await get_douyin_comments(session, dou_id, c_headers, author_sec_uid)
+                #             if comments:
+                #                 # 发送前最后一次安全校验
+                #                 if send_id in resolve_shutdown_list_in_memory or send_id in comment_shutdown_list_in_memory:
+                #                     return
 
-                                mode = comment_mode_map_in_memory.get(str(send_id), 'image')
-                                if mode == 'image':
-                                    try:
-                                        pic_bytes = await render_comments_image(comments, desc or "抖音视频")
-                                        await send_both(bot, event, MessageSegment.image(pic_bytes))
-                                    except Exception as img_err:
-                                        logger.error(f"[Comment] 图片渲染失败，自动降级为文字模式: {img_err}")
-                                        mode = 'text'
+                #                 mode = comment_mode_map_in_memory.get(str(send_id), 'image')
+                #                 if mode == 'image':
+                #                     try:
+                #                         pic_bytes = await render_comments_image(comments, desc or "抖音视频")
+                #                         await send_both(bot, event, MessageSegment.image(pic_bytes))
+                #                     except Exception as img_err:
+                #                         logger.error(f"[Comment] 图片渲染失败，自动降级为文字模式: {img_err}")
+                #                         mode = 'text'
 
-                                if mode == 'text':
-                                    nodes = format_comments_to_nodes(bot.self_id, comments, desc or "抖音视频",
-                                                                     GLOBAL_NICKNAME)
-                                    await send_forward_both(bot, event, nodes)
-                        except Exception as c_err:
-                            logger.error(f"[Comment] 获取发送评论区失败: {c_err}")
+                #                 if mode == 'text':
+                #                     nodes = format_comments_to_nodes(bot.self_id, comments, desc or "抖音视频",
+                #                                                      GLOBAL_NICKNAME)
+                #                     await send_forward_both(bot, event, nodes)
+                #         except Exception as c_err:
+                #             logger.error(f"[Comment] 获取发送评论区失败: {c_err}")
 
-                    asyncio.create_task(handle_dy_video_comments())
+                #     asyncio.create_task(handle_dy_video_comments())
                 # ===============================================
             elif url_type == 'image':
                 # 无水印图片列表/No watermark image list
@@ -621,46 +638,46 @@ async def dy(bot: Bot, event: Event) -> None:
                 await send_forward_both(bot, event, make_node_segment(bot.self_id, no_watermark_image_list))
                 # ======= 【双保险集成：图集评论区获取与渲染】 =======
                 send_id = get_id_both(event)
-                if send_id not in comment_shutdown_list_in_memory:
-                    async def handle_dy_image_comments():
-                        try:
-                            if send_id in resolve_shutdown_list_in_memory or send_id in comment_shutdown_list_in_memory:
-                                return
+                # if send_id not in comment_shutdown_list_in_memory:
+                #     async def handle_dy_image_comments():
+                #         try:
+                #             if send_id in resolve_shutdown_list_in_memory or send_id in comment_shutdown_list_in_memory:
+                #                 return
 
-                            from .core.comment import get_douyin_comments, render_comments_image, \
-                                format_comments_to_nodes
-                            c_headers = {
-                                            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
-                                            "referer": f"https://www.douyin.com/video/{dou_id}",
-                                            "cookie": douyin_ck,
-                                        } | COMMON_HEADER
+                #             from .core.comment import get_douyin_comments, render_comments_image, \
+                #                 format_comments_to_nodes
+                #             c_headers = {
+                #                             "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
+                #                             "referer": f"https://www.douyin.com/video/{dou_id}",
+                #                             "cookie": douyin_ck,
+                #                         } | COMMON_HEADER
 
-                            author_sec_uid = detail.get("author", {}).get("sec_uid")
+                #             author_sec_uid = detail.get("author", {}).get("sec_uid")
 
-                            async with aiohttp.ClientSession() as session:
-                                # 传入 author_sec_uid [1]
-                                comments = await get_douyin_comments(session, dou_id, c_headers, author_sec_uid)
-                            if comments:
-                                if send_id in resolve_shutdown_list_in_memory or send_id in comment_shutdown_list_in_memory:
-                                    return
+                #             async with aiohttp.ClientSession() as session:
+                #                 # 传入 author_sec_uid [1]
+                #                 comments = await get_douyin_comments(session, dou_id, c_headers, author_sec_uid)
+                #             if comments:
+                #                 if send_id in resolve_shutdown_list_in_memory or send_id in comment_shutdown_list_in_memory:
+                #                     return
 
-                                mode = comment_mode_map_in_memory.get(str(send_id), 'image')
-                                if mode == 'image':
-                                    try:
-                                        pic_bytes = await render_comments_image(comments, desc or "抖音图集")
-                                        await send_both(bot, event, MessageSegment.image(pic_bytes))
-                                    except Exception as img_err:
-                                        logger.error(f"[Comment] 图片渲染失败，自动降级为文字模式: {img_err}")
-                                        mode = 'text'
+                #                 mode = comment_mode_map_in_memory.get(str(send_id), 'image')
+                #                 if mode == 'image':
+                #                     try:
+                #                         pic_bytes = await render_comments_image(comments, desc or "抖音图集")
+                #                         await send_both(bot, event, MessageSegment.image(pic_bytes))
+                #                     except Exception as img_err:
+                #                         logger.error(f"[Comment] 图片渲染失败，自动降级为文字模式: {img_err}")
+                #                         mode = 'text'
 
-                                if mode == 'text':
-                                    nodes = format_comments_to_nodes(bot.self_id, comments, desc or "抖音图集",
-                                                                     GLOBAL_NICKNAME)
-                                    await send_forward_both(bot, event, nodes)
-                        except Exception as c_err:
-                            logger.error(f"[Comment] 获取发送评论区失败: {c_err}")
+                #                 if mode == 'text':
+                #                     nodes = format_comments_to_nodes(bot.self_id, comments, desc or "抖音图集",
+                #                                                      GLOBAL_NICKNAME)
+                #                     await send_forward_both(bot, event, nodes)
+                #         except Exception as c_err:
+                #             logger.error(f"[Comment] 获取发送评论区失败: {c_err}")
 
-                    asyncio.create_task(handle_dy_image_comments())
+                #     asyncio.create_task(handle_dy_image_comments())
 
 
 @tik.handle()

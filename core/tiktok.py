@@ -46,23 +46,21 @@ async def dou_transfer_other(dou_url):
     :param dou_url:
     :return:
     """
-    douyin_temp_data = httpx.get(f"https://api.xingzhige.com/API/douyin/?url={dou_url}").json()
+    douyin_temp_data = httpx.get("https://api.bugpk.com/api/douyin/", params={"url": dou_url}).json()
     data = douyin_temp_data.get("data", { })
-    item_id = data.get("jx", { }).get("item_id")
-    item_type = data.get("jx", { }).get("type")
+    item_type = data.get("type")
 
-    if not item_id or not item_type:
+    if not item_type:
         raise ValueError("备用 API 未返回 item_id 或 type")
 
     # 备用API成功解析图集，直接处理
-    if item_type == "图集":
-        item = data.get("item", { })
-        cover = item.get("cover", "")
-        images = item.get("images", [])
+    if item_type == "live":
+        cover = data.get("cover", "")
+        images = data.get("images", [])
         # 只有在有图片的情况下才发送
         if images:
             author = data.get("author", { }).get("name", "")
-            title = data.get("item", { }).get("title", "")
+            title = data.get("title", "")
             return cover, author, title, images
 
     return None, None, None, None

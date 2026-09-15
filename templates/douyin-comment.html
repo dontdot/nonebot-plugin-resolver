@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html class="{{theme_class}}">
+<head>
+    <meta charset="utf-8">
+    <style>
+        :root {
+            --bg-color: #161823;
+            --text-color: #f1f1f1;
+            --border-color: #2f303c;
+            --username-color: rgba(255, 255, 255, 0.7);
+            --meta-color: rgba(255, 255, 255, 0.4);
+            --reply-border: #2f303c;
+            --reply-text-color: #e1e1e1;
+            --reply-user-color: rgba(255, 255, 255, 0.6);
+        }
+        html.light {
+            --bg-color: #ffffff;
+            --text-color: #18191c;
+            --border-color: #e3e8ec;
+            --username-color: rgba(0, 0, 0, 0.7);
+            --meta-color: rgba(0, 0, 0, 0.4);
+            --reply-border: #e3e8ec;
+            --reply-text-color: #333333;
+            --reply-user-color: rgba(0, 0, 0, 0.6);
+        }
+        body { margin: 0; padding: 30px; background-color: var(--bg-color); color: var(--text-color); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; width: 750px; }
+        .container { background-color: var(--bg-color); border-radius: 12px; }
+        .header { font-size: 20px; font-weight: bold; margin-bottom: 25px; border-bottom: 1px solid var(--border-color); padding-bottom: 15px; display: flex; justify-content: space-between; align-items: center; }
+        .header .title { max-width: 500px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .comment-item { display: flex; margin-bottom: 24px; }
+        .avatar { width: 48px; height: 48px; border-radius: 50%; margin-right: 14px; object-fit: cover; }
+        .comment-body { flex: 1; }
+        .username { font-size: 14px; color: var(--username-color); font-weight: 600; margin-bottom: 4px; display: inline-flex; align-items: center; gap: 6px; }
+        .badge-author { background-color: #ff2c55; color: #ffffff; font-size: 11px; font-weight: bold; padding: 2px 6px; border-radius: 4px; margin-left: 6px; display: inline-block; line-height: 1.2; }
+        .comment-text { font-size: 15px; line-height: 1.5; color: var(--text-color); margin-bottom: 8px; word-break: break-all; }
+        .comment-image { max-width: 240px; max-height: 240px; border-radius: 8px; margin-top: 8px; display: block; object-fit: contain; border: 1px solid var(--border-color); }
+        .comment-sticker { max-width: 120px; max-height: 120px; margin-top: 8px; display: block; object-fit: contain; }
+        .comment-footer { display: flex; justify-content: space-between; align-items: center; font-size: 13px; color: var(--meta-color); margin-top: 6px; }
+        .footer-left { display: flex; align-items: center; gap: 8px; }
+        .footer-right { display: flex; align-items: center; gap: 4px; color: var(--meta-color); }
+        .heart-icon { color: #ff2c55; font-size: 14px; }
+        .replies { margin-top: 12px; padding-left: 12px; border-left: 2px solid var(--reply-border); }
+        .reply-item { display: flex; margin-top: 12px; }
+        .reply-avatar { width: 28px; height: 28px; border-radius: 50%; margin-right: 10px; object-fit: cover; }
+        .reply-body { flex: 1; }
+        .reply-username { font-size: 13px; color: var(--reply-user-color); font-weight: 600; margin-bottom: 2px; display: inline-flex; align-items: center; gap: 6px; }
+        .reply-text { font-size: 14px; color: var(--reply-text-color); line-height: 1.4; word-break: break-all; }
+        .reply-footer { font-size: 11px; color: var(--meta-color); margin-top: 4px; display: flex; gap: 8px; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <span class="title">💬 《{{title}}》热门评论</span>
+            <span style="font-size: 14px; color: var(--meta-color);">共 {{total_comments}} 条</span>
+        </div>
+        <div class="comments-list">
+            {{comments}}
+        </div>
+    </div>
+</body>
+</html>
