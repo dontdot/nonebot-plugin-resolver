@@ -542,7 +542,7 @@ async def dy(bot: Bot, event: Event) -> None:
               } | COMMON_HEADER
     api_url = DOUYIN_VIDEO.replace("{}", dou_id)
     api_url = generate_x_bogus_url(api_url, headers)  # 如果请求失败直接返回
-    async with aiohttp.ClientSession() as session:
+    async with aiohttp.ClientSession(resolver=aiohttp.resolver.ThreadedResolver()) as session:
         async with session.get(api_url, headers=headers, timeout=10) as response:
             if response.status != 200:
                 error_text = await response.text()
@@ -561,6 +561,35 @@ async def dy(bot: Bot, event: Event) -> None:
                     return
                 except Exception as fallback_err:
                     logger.error(f"备用 API 也失败: {fallback_err}")
+                    # 第三方 API 也失败，尝试 Playwright 浏览器兜底
+                    try:
+                        from .core.playwright_parser import parse_douyin_with_playwright
+                        detail = await parse_douyin_with_playwright(
+                            dou_url_2,
+                            headless=global_config.playwright_headless,
+                            timeout=global_config.playwright_timeout
+                        )
+                        if detail:
+                            desc = detail.get('desc', '')
+                            url_type_code = detail.get('aweme_type', 4)
+                            url_type = URL_TYPE_CODE_DICT.get(url_type_code, 'video')
+                            await douyin.send(Message(f"{GLOBAL_NICKNAME}识别：抖音（浏览器解析）\n{desc}"))
+                            if url_type == 'video':
+                                player_uri = detail.get("video", {}).get("play_addr", {}).get('uri')
+                                if player_uri:
+                                    player_real_addr = DY_TOUTIAO_INFO.replace("{}", player_uri)
+                                    await auto_video_send(event, player_real_addr)
+                            elif url_type == 'image':
+                                images_data = detail.get('images', [])
+                                if images_data:
+                                    images = [MessageSegment.image(img.get('url_list', [''])[0]) for img in images_data]
+                                    await send_forward_both(bot, event, make_node_segment(bot.self_id, images))
+                            return
+                    except ImportError:
+                        logger.warning("[Playwright] 未安装，跳过浏览器解析")
+                    except Exception as pw_err:
+                        logger.error(f"[Playwright] 解析失败: {pw_err}")
+
                     await douyin.send(Message(f"{GLOBAL_NICKNAME}识别：抖音解析失败（{response.status}）"))
                     return
 

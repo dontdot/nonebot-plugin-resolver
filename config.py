@@ -11,3 +11,6 @@ class Config(BaseModel, extra=Extra.ignore):
     resolver_proxy: Optional[str] = 'http://127.0.0.1:7890'
     video_duration_maximum: Optional[int] = 480
     global_resolve_controller: Optional[str] = ""
+    # Playwright 配置
+    playwright_headless: Optional[bool] = False  # 有头模式更稳定
+    playwright_timeout: Optional[int] = 30  # 页面加载超时时间（秒）
