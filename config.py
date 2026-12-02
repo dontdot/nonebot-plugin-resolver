@@ -12,5 +12,5 @@ class Config(BaseModel, extra=Extra.ignore):
     video_duration_maximum: Optional[int] = 480
     global_resolve_controller: Optional[str] = ""
     # Playwright 配置
-    playwright_headless: Optional[bool] = False  # 有头模式更稳定
+    playwright_headless: Optional[bool] = True
     playwright_timeout: Optional[int] = 30  # 页面加载超时时间（秒）
